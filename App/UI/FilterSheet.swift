@@ -63,10 +63,11 @@ struct FilterSheet: View {
         func add(_ name: String) {
             if !out.contains(where: { CruiseLine.same($0, name) }) { out.append(name) }
         }
-        // Jim 2026-11-28: ship classes appear only for the lines he has picked; no line picked = no class section.
-        let source = draft.lines
+        // Jim 2026-11-28: ship classes appear only once he narrows to ONE line; any line, all lines or several lines
+        // show no class section (every line has its own classes, so a mixed list would favour whichever line has data).
+        let source = draft.lines.count == 1 ? draft.lines : []
         for name in lineIds where source.contains(where: { CruiseLine.same($0, name) }) { add(name) }
-        for key in draft.shipClasses where withPicked {
+        for key in draft.shipClasses where withPicked && !source.isEmpty {
             if let owner = FilterSheet.lineOfClassKey(key, known: lineIds + CruiseLine.choosable(store.catalog)) {
                 add(owner)
             }
@@ -166,7 +167,7 @@ struct FilterSheet: View {
                 }
                 if classSections.isEmpty {
                     Section("Ship class") {
-                        Text("Pick a line above to filter by its ship classes.")
+                        Text("Pick one line above to filter by its ship classes.")
                             .font(.footnote)
                             .foregroundStyle(.secondary)
                     }
