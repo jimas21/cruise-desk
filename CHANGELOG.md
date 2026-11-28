@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.1](https://github.com/jimas21/cruise-desk/compare/v1.6.0...v1.6.1) (2026-11-28)
+
+
+### Fixes
+
+* sort, filter and search work for every cruise line, not just Royal Caribbean ([0eee884](https://github.com/jimas21/cruise-desk/commit/0eee884e59efc0c1bc40fdeded27291579280436))
+
 ## [1.6.0](https://github.com/jimas21/cruise-desk/compare/v1.5.2...v1.6.0) (2026-11-28)
 
 
