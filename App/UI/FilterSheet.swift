@@ -63,7 +63,8 @@ struct FilterSheet: View {
         func add(_ name: String) {
             if !out.contains(where: { CruiseLine.same($0, name) }) { out.append(name) }
         }
-        let source = draft.lines.isEmpty ? deals.map { $0.line } : draft.lines
+        // Jim 2026-11-28: ship classes appear only for the lines he has picked; no line picked = no class section.
+        let source = draft.lines
         for name in lineIds where source.contains(where: { CruiseLine.same($0, name) }) { add(name) }
         for key in draft.shipClasses where withPicked {
             if let owner = FilterSheet.lineOfClassKey(key, known: lineIds + CruiseLine.choosable(store.catalog)) {
@@ -163,6 +164,13 @@ struct FilterSheet: View {
                 } footer: {
                     Text("Small is under 70k tons, mid-size to 120k, large to 180k, mega above. A ship of unknown size still shows.")
                 }
+                if classSections.isEmpty {
+                    Section("Ship class") {
+                        Text("Pick a line above to filter by its ship classes.")
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
                 ForEach(classSections, id: \.line) { section in
                     Section {
                         ChipPicker(options: section.options,
@@ -171,7 +179,7 @@ struct FilterSheet: View {
                         Text("\(section.line) class")
                     } footer: {
                         if section.line == classSections.last?.line {
-                            Text("Picking a class keeps ships of the classes you pick, on any line. Pick a line above to see only its classes.")
+                            Text("Picking a class keeps only ships of the classes you pick.")
                         }
                     }
                 }
