@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.3](https://github.com/jimas21/cruise-desk/compare/v1.6.2...v1.6.3) (2026-11-28)
+
+
+### Fixes
+
+* ship classes show only when exactly one line is picked ([f9cf1c2](https://github.com/jimas21/cruise-desk/commit/f9cf1c2cd8da2cb5c0bee6bfff2377ac2f083d97))
+
 ## [1.6.2](https://github.com/jimas21/cruise-desk/compare/v1.6.1...v1.6.2) (2026-11-28)
 
 
