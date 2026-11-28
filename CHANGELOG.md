@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.6.2](https://github.com/jimas21/cruise-desk/compare/v1.6.1...v1.6.2) (2026-11-28)
+
+
+### Fixes
+
+* ship classes in Filters appear only for the lines you pick ([426a2a3](https://github.com/jimas21/cruise-desk/commit/426a2a3514eb5729e7a685c62f538a1b4d50d46a))
+
 ## [1.6.1](https://github.com/jimas21/cruise-desk/compare/v1.6.0...v1.6.1) (2026-11-28)
 
 
