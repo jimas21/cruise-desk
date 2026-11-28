@@ -1983,6 +1983,24 @@ extension Catalog {
 }
 
 extension ShipClassGroup {
+    /// The class filter's id for a class of a line: "norwegian/breakaway". Royal Caribbean keeps its own four ids.
+    var filterKey: String {
+        if CruiseLine.isRoyal(line) {
+            let slug = Slug.plain(name)
+            return ShipClass(rawValue: slug)?.rawValue ?? "other"
+        }
+        return "\(CruiseLine.slug(line))/\(Slug.plain(name))"
+    }
+
+    /// The same id worked out from a deal's own fields: the catalog's class for that ship, else the deal's class slug.
+    static func dealKey(line: String, ship: String?, classSlug: String?) -> String? {
+        var name: String?
+        if let known = CatalogIndex.current.ship(line: line, named: ship) { name = className(of: known) }
+        if name == nil, let slug = classSlug?.trimmed.lowercased(), !slug.isEmpty, slug != "other" { name = slug }
+        guard let name, !Slug.plain(name).isEmpty else { return nil }
+        return "\(CruiseLine.slug(line))/\(Slug.plain(name))"
+    }
+
     /// The catalog's class name ("Breakaway"), else the class slug as words; nil for an unclassed ship.
     static func className(of ship: CatalogShip) -> String? {
         if let name = ship.className?.trimmed, !name.isEmpty { return name }

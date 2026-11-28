@@ -5,6 +5,8 @@ import SwiftUI
 struct FilterSheet: View {
     @Binding var filters: DealFilters
     let deals: [Deal]
+    /// The deals the list can show before the filters (the open bucket's), so "Showing N of M" matches the list.
+    let shown: [Deal]
     /// My Lines, offered first.
     let myLines: [String]
     let minPctUnder: Int
@@ -14,10 +16,11 @@ struct FilterSheet: View {
     @EnvironmentObject private var store: Store
     @State private var draft: DealFilters
 
-    init(filters: Binding<DealFilters>, deals: [Deal], myLines: [String] = [], minPctUnder: Int = 15,
-         fits: @escaping (Deal) -> Bool = { _ in false }) {
+    init(filters: Binding<DealFilters>, deals: [Deal], shown: [Deal]? = nil, myLines: [String] = [],
+         minPctUnder: Int = 15, fits: @escaping (Deal) -> Bool = { _ in false }) {
         _filters = filters
         self.deals = deals
+        self.shown = shown ?? deals
         self.myLines = myLines
         self.minPctUnder = minPctUnder
         self.fits = fits
@@ -28,7 +31,7 @@ struct FilterSheet: View {
     private static let scores = [50, 60, 70, 80, 90]
 
     private var matching: Int {
-        deals.filter { draft.matches($0, fits: fits($0), minPctUnder: minPctUnder) }.count
+        shown.filter { draft.matches($0, fits: fits($0), minPctUnder: minPctUnder) }.count
     }
 
     /// "Royal Caribbean: tracking live · Celebrity: limited data", from the deal server's catalog (v3 only).
@@ -42,13 +45,73 @@ struct FilterSheet: View {
         return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
 
-    /// My Lines, then any other line a deal is on, then anything already picked.
+    /// My Lines, then any other line a deal is on, then every line Deal Desk knows, then anything already picked.
     private var lineIds: [String] {
         var out: [String] = []
-        for name in myLines + deals.map({ $0.line }) + draft.lines {
+        for name in myLines + deals.map({ $0.line }) + CruiseLine.choosable(store.catalog) + draft.lines {
             if !out.contains(where: { CruiseLine.same($0, name) }) { out.append(name) }
         }
         return out
+    }
+
+    /// The lines whose ship classes are offered: the lines picked, else every line on the board, plus any line
+    /// that already has a class picked (so a pick never goes missing).
+    private var classLines: [String] { classLines(withPicked: true) }
+
+    private func classLines(withPicked: Bool) -> [String] {
+        var out: [String] = []
+        func add(_ name: String) {
+            if !out.contains(where: { CruiseLine.same($0, name) }) { out.append(name) }
+        }
+        let source = draft.lines.isEmpty ? deals.map { $0.line } : draft.lines
+        for name in lineIds where source.contains(where: { CruiseLine.same($0, name) }) { add(name) }
+        for key in draft.shipClasses where withPicked {
+            if let owner = FilterSheet.lineOfClassKey(key, known: lineIds + CruiseLine.choosable(store.catalog)) {
+                add(owner)
+            }
+        }
+        return out
+    }
+
+    struct ClassSection {
+        let line: String
+        let options: [ReasonOption]
+    }
+
+    private var classSections: [ClassSection] {
+        classLines.compactMap { line in
+            var options: [ReasonOption]
+            if CruiseLine.isRoyal(line) {
+                options = ShipClass.allCases.map { ReasonOption(id: $0.rawValue, title: $0.short) }
+            } else {
+                options = store.catalog.classGroups(line: line).map { ReasonOption(id: $0.filterKey, title: $0.name) }
+                let prefix = CruiseLine.slug(line) + "/"
+                for key in draft.shipClasses where key.hasPrefix(prefix) && !options.contains(where: { $0.id == key }) {
+                    options.append(ReasonOption(id: key, title: Words.title(fromSlug: String(key.dropFirst(prefix.count)))))
+                }
+            }
+            return options.isEmpty ? nil : ClassSection(line: line, options: options)
+        }
+    }
+
+    private var classOrder: [String] { classSections.flatMap { $0.options.map { $0.id } } }
+
+    /// The line a class key belongs to: Royal for its own ids, else the line whose slug leads "line-slug/class".
+    static func lineOfClassKey(_ key: String, known: [String]) -> String? {
+        guard let slash = key.firstIndex(of: "/") else { return CruiseLine.royal }
+        let slug = String(key[..<slash])
+        return known.first { CruiseLine.slug($0) == slug }
+    }
+
+    /// Drops class picks of lines that are no longer offered (after the line pick changed).
+    private func pruneClasses() {
+        let shown = classLines(withPicked: false)
+        draft.shipClasses = draft.shipClasses.filter { key in
+            guard let owner = FilterSheet.lineOfClassKey(key, known: lineIds + CruiseLine.choosable(store.catalog)) else {
+                return false
+            }
+            return shown.contains { CruiseLine.same($0, owner) }
+        }
     }
 
     private var placeIds: [String] {
@@ -71,7 +134,7 @@ struct FilterSheet: View {
             Form {
                 Section {
                     LabeledContent("Showing") {
-                        Text("\(matching) of \(deals.count) deals")
+                        Text("\(matching) of \(shown.count) deals")
                             .monospacedDigit()
                     }
                 }
@@ -100,13 +163,17 @@ struct FilterSheet: View {
                 } footer: {
                     Text("Small is under 70k tons, mid-size to 120k, large to 180k, mega above. A ship of unknown size still shows.")
                 }
-                Section {
-                    ChipPicker(options: ShipClass.allCases.map { ReasonOption(id: $0.rawValue, title: $0.short) },
-                               selection: chosen(\.shipClasses, order: ShipClass.allCases.map { $0.rawValue }))
-                } header: {
-                    Text("Royal Caribbean class")
-                } footer: {
-                    Text("Picking a class keeps Royal Caribbean ships of that class only.")
+                ForEach(classSections, id: \.line) { section in
+                    Section {
+                        ChipPicker(options: section.options,
+                                   selection: chosen(\.shipClasses, order: classOrder))
+                    } header: {
+                        Text("\(section.line) class")
+                    } footer: {
+                        if section.line == classSections.last?.line {
+                            Text("Picking a class keeps ships of the classes you pick, on any line. Pick a line above to see only its classes.")
+                        }
+                    }
                 }
                 Section("Nights") {
                     Stepper(value: nightsMin, in: 0...30) {
@@ -191,6 +258,7 @@ struct FilterSheet: View {
                 }
             }
         }
+        .onChange(of: draft.lines) { pruneClasses() }
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
     }

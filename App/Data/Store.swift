@@ -1265,12 +1265,9 @@ extension Store {
         saveCache()
     }
 
-    /// The For-my-trip line filter is the never-saved default (Royal Caribbean only), so the screens say so.
-    var showsDefaultLinesBanner: Bool {
-        guard has(.catalog5) || has(.collect) else { return false }
-        if let state = collectState?.linesState ?? catalog.linesState, !state.isLegacyDefault { return false }
-        return trip?.lines == nil
-    }
+    /// Never: the phone no longer narrows to Royal Caribbean when the lines were never saved (absent = every
+    /// line), so there is no hidden default to announce. Kept so the screens that ask need no change.
+    var showsDefaultLinesBanner: Bool { false }
 
     /// The region tree from the catalog (empty before v5).
     var regionTree: [RegionNode] {

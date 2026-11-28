@@ -377,7 +377,7 @@ final class StoreV5Tests: XCTestCase {
         XCTAssertTrue(store.has(.sheet))
         XCTAssertFalse(store.has(.flights), "flights wait on the provider")
         XCTAssertNil(store.trip?.lines)
-        XCTAssertTrue(store.showsDefaultLinesBanner)
+        XCTAssertFalse(store.showsDefaultLinesBanner, "nothing narrows to Royal on its own any more")
         XCTAssertEqual(store.collectPrefs.lines, ["Disney"])
 
         // On v4 there is no banner and no v5 part.

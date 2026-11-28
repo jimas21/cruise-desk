@@ -232,6 +232,16 @@ struct Deal: Identifiable, Hashable {
         return data.shipClass.flatMap { ShipClass(rawValue: $0) }
     }
 
+    /// The key the class filter matches on: Royal's own ids ("icon", "oasis", "quantum", "other"), or
+    /// "line-slug/class-slug" ("norwegian/breakaway") for every other line. Nil when the class is unknown.
+    var classFilterKey: String? {
+        if isRoyal {
+            let raw = data.shipClass?.trimmed.lowercased() ?? ""
+            return raw.isEmpty ? nil : raw
+        }
+        return ShipClassGroup.dealKey(line: line, ship: data.ship, classSlug: data.shipClass)
+    }
+
     /// "Icon class" or "Smaller ship" on Royal, the other line's own class ("Edge class") elsewhere.
     var classTitle: String? {
         if isRoyal { return shipClass?.title }

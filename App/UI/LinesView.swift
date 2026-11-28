@@ -51,10 +51,10 @@ struct LinesView: View {
 
     private var names: [String] { CruiseLine.choosable(store.catalog) }
 
-    /// What is picked now: the draft's, else the saved trip's (absent = Royal Caribbean only).
+    /// What is picked now: the draft's, else the saved trip's (absent = every line).
     private var chosen: [String] {
         if let selection { return selection.wrappedValue }
-        return store.trip?.effectiveLines ?? [CruiseLine.royal]
+        return store.trip?.effectiveLines ?? []
     }
 
     private var everyLine: Bool { chosen.isEmpty }
@@ -94,8 +94,6 @@ struct LinesView: View {
                 } footer: {
                     if !canEdit {
                         Text("Save My Trip once to choose lines.")
-                    } else if selection == nil && store.showsDefaultLinesBanner {
-                        Text("Not saved yet, so only Royal Caribbean counts (the default). Any change here saves at once.")
                     } else if !everyLine && chosen.count == 1 {
                         Text("Keep at least one line, or turn on Every line.")
                     } else if selection == nil {

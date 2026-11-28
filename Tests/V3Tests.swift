@@ -98,7 +98,9 @@ final class TripV3Tests: XCTestCase {
     func testLinesSizesAndMonthsFilterTheTrip() {
         var trip = Samples.trip
         XCTAssertNil(trip.lines)
-        XCTAssertEqual(TripCheck.evaluate(celebrity, trip).reasons, ["Celebrity"], "absent lines = Royal Caribbean only")
+        XCTAssertTrue(TripCheck.evaluate(celebrity, trip).fits, "absent lines = every line")
+        trip.lines = ["Royal Caribbean"]
+        XCTAssertEqual(TripCheck.evaluate(celebrity, trip).reasons, ["Celebrity"], "picked Royal Caribbean only")
         trip.lines = []
         XCTAssertTrue(TripCheck.evaluate(celebrity, trip).fits, "empty lines = every line")
         trip.lines = ["Celebrity"]
@@ -155,7 +157,7 @@ final class TripV3Tests: XCTestCase {
         XCTAssertEqual(prefs.refreshMinutes, 15)
         let legacy = try XCTUnwrap(JSONValue.object(["nightsMin": .int(4)]).decode(TripPrefs.self))
         XCTAssertNil(legacy.lines)
-        XCTAssertEqual(legacy.effectiveLines, ["Royal Caribbean"])
+        XCTAssertEqual(legacy.effectiveLines, [], "absent lines = every line")
         XCTAssertEqual(legacy.minPctUnder, 15)
         XCTAssertEqual(legacy.refreshMinutes, 30)
 
@@ -163,7 +165,7 @@ final class TripV3Tests: XCTestCase {
         XCTAssertTrue(Set(legacy.fields().keys).isDisjoint(with: v3Keys), "an older server never sees a v3 field")
         let sent = legacy.fields(v3: true)
         XCTAssertTrue(v3Keys.isSubset(of: Set(sent.keys)))
-        XCTAssertEqual(sent["lines"], JSONValue.array([JSONValue.string("Royal Caribbean")]), "a v3 app always says which lines")
+        XCTAssertEqual(sent["lines"], JSONValue.array([]), "a v3 app always says which lines; never saved means every line")
         XCTAssertEqual(sent["minScore"], JSONValue.null)
 
         var messy = TripPrefs()

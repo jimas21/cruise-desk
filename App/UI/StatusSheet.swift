@@ -89,7 +89,7 @@ struct StatusSheet: View {
 
     /// What Deal Desk can see on each of My Lines (from the deal server's catalog).
     private var linesSection: some View {
-        let mine = store.trip?.effectiveLines ?? [CruiseLine.royal]
+        let mine = store.trip?.effectiveLines ?? []
         let names = mine.isEmpty ? CruiseLine.choosable(store.catalog) : mine
         return Section {
             ForEach(names, id: \.self) { name in

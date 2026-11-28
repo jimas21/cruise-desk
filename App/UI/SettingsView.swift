@@ -97,7 +97,7 @@ struct SettingsView: View {
                 NavigationLink {
                     LinesView()
                 } label: {
-                    ValueLabel(label: "My Lines", value: store.isV3 ? (store.trip?.linesSummary ?? CruiseLine.royal)
+                    ValueLabel(label: "My Lines", value: store.isV3 ? (store.trip?.linesSummary ?? "Any line")
                                                                    : "coming soon")
                 }
                 if store.has(.sheet) {

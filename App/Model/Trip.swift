@@ -36,7 +36,7 @@ struct TripPrefs: Decodable, Equatable {
     var notes: String? = nil
     var updatedAt: String? = nil
     // v3 (CONTRACT_V3 section 2). Sent only to a v3 deal server; an older one refuses fields it doesn't know.
-    /// nil: absent on the server, which means Royal Caribbean only. `[]` means every line.
+    /// nil: absent on the server; the phone reads it, like `[]`, as every line.
     var lines: [String]? = nil
     var shipSizes: [String] = []
     var dealTypes: [String] = []
@@ -136,8 +136,9 @@ struct TripPrefs: Decodable, Equatable {
 
     var party: Int { max(adults + children, 1) }
 
-    /// The lines that count: absent means Royal Caribbean only (the legacy default); empty means every line.
-    var effectiveLines: [String] { lines ?? [CruiseLine.royal] }
+    /// The lines that count: absent or empty means every line. The phone never narrows to one line on its own
+    /// (Jim, 2026-11-28: "it is for all cruises"); only lines he picked narrow anything.
+    var effectiveLines: [String] { lines ?? [] }
 
     /// Royal Caribbean is one of the lines that count (its class settings apply only then).
     var includesRoyal: Bool {
@@ -348,7 +349,7 @@ enum TripCheck {
         var why: [String] = []
         var preferred = false
 
-        // v3: the line must be one Jim picked (absent = Royal Caribbean only, empty = every line).
+        // v3: the line must be one Jim picked (absent or empty = every line).
         let lines = p.effectiveLines
         if !lines.isEmpty && !lines.contains(where: { CruiseLine.same($0, deal.line) }) {
             why.append(deal.line)
@@ -580,7 +581,7 @@ enum DealOrder {
             switch sort {
             case .score where fitAdj != nil:
                 steps = [desc(qualifies(a), qualifies(b)),
-                         desc((a.data.score ?? 0) + (adj[a.id] ?? 0), (b.data.score ?? 0) + (adj[b.id] ?? 0)),
+                         desc(a.data.score.map { $0 + (adj[a.id] ?? 0) }, b.data.score.map { $0 + (adj[b.id] ?? 0) }),
                          desc(a.data.score, b.data.score), asc(a.totalEstimate, b.totalEstimate),
                          desc(preferred(a) ? 1 : 0, preferred(b) ? 1 : 0), desc(stamp(a.latest), stamp(b.latest))]
             case .score:
@@ -669,7 +670,8 @@ struct DealFilters: Codable, Equatable {
         if !DealType.matches(deal, picked: dealTypes, fits: fits, minPctUnder: minPctUnder) { return false }
         if !ScoreFloor.passes(deal, minScore) { return false }
         if !shipClasses.isEmpty {
-            guard let c = d.shipClass, shipClasses.contains(c) else { return false }
+            // Royal's own ids ("oasis") or another line's "norwegian/breakaway"; a deal of unknown class can't match.
+            guard let c = deal.classFilterKey, shipClasses.contains(c) else { return false }
         }
         if let lo = nightsMin {
             guard let n = d.nights, n >= lo else { return false }
@@ -701,7 +703,7 @@ struct DealFilters: Codable, Equatable {
         let kinds = DealType.allCases.filter { dealTypes.contains($0.rawValue) }.map { $0.title }
         if !kinds.isEmpty { parts.append(kinds.joined(separator: ", ")) }
         if let minScore { parts.append("score \(minScore)+") }
-        let classes = ShipClass.allCases.filter { shipClasses.contains($0.rawValue) }.map { $0.short }
+        let classes = DealFilters.classNames(shipClasses)
         if !classes.isEmpty { parts.append(classes.joined(separator: ", ")) }
         switch (nightsMin, nightsMax) {
         case let (lo?, hi?): parts.append(lo == hi ? Fmt.nights(lo) : "\(lo)–\(hi) nights")
@@ -715,6 +717,17 @@ struct DealFilters: Codable, Equatable {
         if !months.isEmpty { parts.append(months.sorted().map { Fmt.monthTitle($0) }.joined(separator: ", ")) }
         if let cap = maxTotal { parts.append("under \(Fmt.usd(cap))") }
         return parts.joined(separator: " · ")
+    }
+
+    /// Royal's picked classes by their short names ("Oasis"), then every other line's ("Breakaway").
+    static func classNames(_ keys: [String]) -> [String] {
+        let royal = ShipClass.allCases.filter { keys.contains($0.rawValue) }.map { $0.short }
+        let others = keys.compactMap { key -> String? in
+            guard let slash = key.firstIndex(of: "/") else { return nil }
+            let slug = String(key[key.index(after: slash)...])
+            return slug.isEmpty ? nil : Words.title(fromSlug: slug)
+        }
+        return royal + others
     }
 
     static func decode(_ text: String) -> DealFilters {

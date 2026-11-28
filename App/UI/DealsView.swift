@@ -162,7 +162,8 @@ struct DealsView: View {
                 NavigationStack { SettingsView() }
             }
             .sheet(isPresented: $showFilters) {
-                FilterSheet(filters: filtersBinding, deals: store.inbox, myLines: store.trip?.effectiveLines ?? [],
+                FilterSheet(filters: filtersBinding, deals: store.inbox,
+                            shown: store.bucket(bucket, filters: DealFilters(), sort: sort), myLines: store.trip?.effectiveLines ?? [],
                             minPctUnder: store.trip?.minPctUnder ?? 15, fits: { store.fit($0).fits })
             }
             .sheet(isPresented: $showTrip) {
